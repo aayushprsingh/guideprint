@@ -7,6 +7,7 @@ exported notes, or a single markdown file next to its ``attachments`` folder.
 from __future__ import annotations
 
 import zipfile
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def load_export(source: Path, workdir: Path) -> list[Note]:
         target = workdir / "export"
         try:
             _extract(source, target)
-        except zipfile.BadZipFile as error:
+        except (zipfile.BadZipFile, zlib.error) as error:
             raise ValueError(invalid_zip) from error
         return _notes_under(target)
     if source.suffix.lower() == ".zip":

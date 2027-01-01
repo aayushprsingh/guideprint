@@ -23,6 +23,18 @@ def test_corrupt_zip_member_is_an_error(tmp_path: Path) -> None:
     assert isinstance(exc.value.__cause__, zipfile.BadZipFile)
 
 
+def test_corrupt_compressed_zip_member_is_an_error(tmp_path: Path) -> None:
+    archive = tmp_path / "broken.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("note.md", b"# Original")
+    data = bytearray(archive.read_bytes())
+    # The compressed note follows its name. 0xff starts a block of a type that doesn't exist.
+    data[data.index(b"note.md") + len(b"note.md")] = 0xFF
+    archive.write_bytes(data)
+    with pytest.raises(ValueError, match=r"broken\.zip: invalid zip archive"):
+        load_export(archive, tmp_path / "work")
+
+
 def test_zip_slip_is_refused(tmp_path: Path) -> None:
     archive = tmp_path / "evil.zip"
     with zipfile.ZipFile(archive, "w") as zf:
