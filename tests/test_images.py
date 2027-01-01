@@ -215,6 +215,23 @@ def test_tiff_with_valid_resolution_keeps_its_density(tmp_path: Path) -> None:
         assert image.info["dpi"] == pytest.approx((96.0, 96.0), abs=0.1)
 
 
+def test_tiff_with_extreme_resolution_is_converted_without_density(tmp_path: Path) -> None:
+    """Regression test for issue284: TIFF with 4294967295/1 DPI overflow.
+
+    ensure_typst_readable() must save the PNG without a density when either
+    value, converted to dots per metre, is above 2**32 - 1.
+    """
+    source = tmp_path / "shot.tif"
+    tags = ImageFileDirectory_v2()
+    tags[282] = tags[283] = IFDRational(4294967295, 1)  # XResolution, YResolution
+    tags[296] = 2  # inches
+    Image.new("RGB", (40, 20)).save(source, tiffinfo=tags)
+    written = ensure_typst_readable(source, tmp_path / "out" / "shot.tif")
+    assert written.suffix == ".png"
+    with Image.open(written) as image:
+        assert "dpi" not in image.info
+
+
 def test_grayscale_tiff_keeps_16_bit_samples(tmp_path: Path) -> None:
     source = tmp_path / "scan.tif"
     Image.new("I;16", (10, 10), 1024).save(source)

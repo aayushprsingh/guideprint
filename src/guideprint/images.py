@@ -99,6 +99,9 @@ def _savable_dpi(raw: object) -> tuple[float, float] | None:
 
     A TIFF with ``0/0`` resolution tags reads as ``(nan, nan)``, and passing
     that to ``png.save()`` raises ``ValueError`` instead of converting.
+
+    PNG stores dots per metre in a 32-bit field; if the converted value would
+    overflow, return ``None`` so the PNG is saved without a density.
     """
     if not isinstance(raw, tuple) or len(raw) < 2:
         return None
@@ -107,6 +110,12 @@ def _savable_dpi(raw: object) -> tuple[float, float] | None:
     except (TypeError, ValueError, ZeroDivisionError):
         return None
     if math.isfinite(x_dpi) and math.isfinite(y_dpi) and x_dpi > 0 and y_dpi > 0:
+        # PNG stores dots per metre in a 32-bit unsigned field.
+        # Overflow occurs when int(dpi / 0.0254 + 0.5) > 2**32 - 1.
+        metres_x = int(x_dpi / 0.0254 + 0.5)
+        metres_y = int(y_dpi / 0.0254 + 0.5)
+        if metres_x > 2**32 - 1 or metres_y > 2**32 - 1:
+            return None
         return (x_dpi, y_dpi)
     return None
 
